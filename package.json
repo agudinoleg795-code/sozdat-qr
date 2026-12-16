@@ -1,0 +1,11 @@
+{
+  "name": "sozdat-qr",
+  "version": "1.0.0",
+  "description": "Создать QR",
+  "main": "index.html",
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
