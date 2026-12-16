@@ -1,0 +1,6 @@
+{
+  "appId": "ru.agudin.sozdatqr",
+  "appName": "Создать QR",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
