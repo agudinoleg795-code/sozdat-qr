@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Создать QR</title>
+  <script src="https://cloudflare.com"></script>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: #06211c url('bg.png') no-repeat center center fixed;
+      background-size: cover;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 14px 36px;
+    }
+    .app-box {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(8, 28, 24, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px;
+      padding: 20px 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    h1 { text-align: center; font-size: 24px; font-weight: 700; margin-bottom: 14px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 11px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: linear-gradient(135deg, #10b981, #0d9488); border-color: #34d399; }
+      .input-box {
+      width: 100%; padding: 14px; border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.35); color: #fff; font-size: 16px;
+      margin-bottom: 12px; outline: none;
+    }
+    .input-box::placeholder { color: #94a3b8; }
+    .row-label { font-size: 13px; color: #cbd5e1; margin-bottom: 6px; display: block; }
+    .colors { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+    .color-dot {
+      width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.3); transition: transform 0.15s;
+    }
+    .color-dot.active { transform: scale(1.18); border: 3px solid #34d399; }
+    .bg-toggle {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+    }
+    .bg-btn {
+      padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .bg-btn.active { background: #059669; border-color: #34d399; }
+    .barcode-types { display: none; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .bc-btn {
+      padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; cursor: pointer;
+    }
+    .bc-btn.active { background: #0d9488; border-color: #2dd4bf; }
+    .preview-card {
+      width: 100%; min-height: 220px; border-radius: 18px;
+      background: #ffffff; display: flex; align-items: center; justify-content: center;
+      padding: 18px; margin-bottom: 16px; transition: background 0.2s;
+    }
+    .preview-card.dark-bg { background: #0f172a; border: 1px solid rgba(255,255,255,0.15); }
+    #qrContainer img, #qrContainer canvas { max-width: 190px; height: auto; display: block; }
+    #barcodeSvg { max-width: 100%; height: auto; display: none; }
+    .save-btn {
+      width: 100%; padding: 16px; border-radius: 16px; border: none;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+    }
+    .save-btn:active { transform: scale(0.98); }
+    .err-msg { color: #fda4af; font-size: 12px; text-align: center; margin-bottom: 10px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="app-box">
+    <h1>Создать QR</h1>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabQr" onclick="switchMode('qr')">QR-код</button>
+      <button class="tab-btn" id="tabBar" onclick="switchMode('barcode')">Штрих-код</button>
+    </div>
+
+    <div class="barcode-types" id="bcTypes">
+      <button class="bc-btn active" id="bc128" onclick="setBcFormat('CODE128')">CODE-128 (Любой)</button>
+      <button class="bc-btn" id="bcEan" onclick="setBcFormat('EAN13')">EAN-13 (12-13 цифр)</button>
+    </div>
+
+    <input type="text" id="textInput" class="input-box" placeholder="Введите ссылку или текст..." value="https://rustore.ru" oninput="generateCode()">
+    <div class="err-msg" id="errMsg">Для EAN-13 введите 12 или 13 цифр</div>
+
+    <span class="row-label">Цвет кода:</span>
+    <div class="colors">
+      <div class="color-dot active" style="background:#000000;" onclick="setColor('#000000', this)"></div>
+      <div class="color-dot" style="background:#ffffff;" onclick="setColor('#ffffff', this)"></div>
+      <div class="color-dot" style="background:#059669;" onclick="setColor('#059669', this)"></div>
+      <div class="color-dot" style="background:#2563eb;" onclick="setColor('#2563eb', this)"></div>
+      <div class="color-dot" style="background:#7c3aed;" onclick="setColor('#7c3aed', this)"></div>
+    </div>
+
+    <span class="row-label">Фон картинки:</span>
+    <div class="bg-toggle">
+      <button class="bg-btn active" id="bgWhite" onclick="setCardBg(false)">Белый фон</button>
+      <button class="bg-btn" id="bgBlack" onclick="setCardBg(true)">Чёрный фон</button>
+    </div>
+
+    <div class="preview-card" id="previewCard">
+      <div id="qrContainer"></div>
+      <svg id="barcodeSvg"></svg>
+    </div>
+
+    <button class="save-btn" onclick="handleSave()">⬇️ Скачать картинку PNG</button>
+  </div>
+    <script>
+    let mode = 'qr';
+    let bcFormat = 'CODE128';
+    let codeColor = '#000000';
+    let isDarkBg = false;
+    let lastAdTime = 0;
+
+    function switchMode(newMode) {
+      mode = newMode;
+      document.getElementById('tabQr').classList.toggle('active', mode === 'qr');
+      document.getElementById('tabBar').classList.toggle('active', mode === 'barcode');
+      document.getElementById('bcTypes').style.display = mode === 'barcode' ? 'grid' : 'none';
+      document.getElementById('qrContainer').style.display = mode === 'qr' ? 'block' : 'none';
+      document.getElementById('barcodeSvg').style.display = mode === 'barcode' ? 'block' : 'none';
+
+      const inp = document.getElementById('textInput');
+      if (mode === 'barcode') {
+        inp.placeholder = bcFormat === 'EAN13' ? 'Введите 12 или 13 цифр...' : 'Введите цифры или латиницу...';
+        if (inp.value.startsWith('http')) inp.value = '4601234567890';
+      } else {
+        inp.placeholder = 'Введите ссылку или текст...';
+        if (inp.value === '4601234567890') inp.value = 'https://rustore.ru';
+      }
+      generateCode();
+    }
+
+    function setBcFormat(fmt) {
+      bcFormat = fmt;
+      document.getElementById('bc128').classList.toggle('active', fmt === 'CODE128');
+      document.getElementById('bcEan').classList.toggle('active', fmt === 'EAN13');
+      const inp = document.getElementById('textInput');
+      inp.placeholder = fmt === 'EAN13' ? 'Введите 12 или 13 цифр...' : 'Введите цифры или латиницу...';
+      generateCode();
+    }
+
+    function setColor(hex, el) {
+      codeColor = hex;
+      document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+      el.classList.add('active');
+      if (hex === '#ffffff' && !isDarkBg) setCardBg(true);
+      if (hex === '#000000' && isDarkBg) setCardBg(false);
+      generateCode();
+    }
+
+    function setCardBg(dark) {
+      isDarkBg = dark;
+      document.getElementById('bgWhite').classList.toggle('active', !dark);
+      document.getElementById('bgBlack').classList.toggle('active', dark);
+      document.getElementById('previewCard').classList.toggle('dark-bg', dark);
+      generateCode();
+    }
+
+    function generateCode() {
+      const val = document.getElementById('textInput').value.trim() || ' ';
+      const errMsg = document.getElementById('errMsg');
+      errMsg.style.display = 'none';
+      const bgHex = isDarkBg ? '#0f172a' : '#ffffff';
+
+      if (mode === 'qr') {
+        const box = document.getElementById('qrContainer');
+        box.innerHTML = '';
+        new QRCode(box, {
+          text: val,
+          width: 220,
+          height: 220,
+          colorDark: codeColor,
+          colorLight: bgHex,
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      } else {
+        try {
+          JsBarcode("#barcodeSvg", val, {
+            format: bcFormat,
+            lineColor: codeColor,
+            background: bgHex,
+            width: 2.2,
+            height: 90,
+            displayValue: true,
+            fontSize: 16
+          });
+        } catch (e) {
+          errMsg.style.display = 'block';
+        }
+      }
+    }
+
+    function exportPng(callback) {
+      const pad = 28;
+      const bgHex = isDarkBg ? '#0f172a' : '#ffffff';
+
+      if (mode === 'qr') {
+        const srcCanvas = document.querySelector('#qrContainer canvas');
+        if (!srcCanvas) return;
+        const out = document.createElement('canvas');
+        out.width = srcCanvas.width + pad * 2;
+        out.height = srcCanvas.height + pad * 2;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(srcCanvas, pad, pad);
+        callback(out.toDataURL('image/png'));
+      } else {
+        const svg = document.getElementById('barcodeSvg');
+        const svgData = new XMLSerializer().serializeToString(svg);
+        const img = new Image();
+        img.onload = () => {
+          const out = document.createElement('canvas');
+          out.width = img.width + pad * 2;
+          out.height = img.height + pad * 2;
+          const ctx = out.getContext('2d');
+          ctx.fillStyle = bgHex;
+          ctx.fillRect(0, 0, out.width, out.height);
+          ctx.drawImage(img, pad, pad);
+          callback(out.toDataURL('image/png'));
+        };
+        img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+      }
+    }
+
+    function downloadDataUrl(dataUrl) {
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = (mode === 'qr' ? 'qrcode_' : 'barcode_') + Date.now() + '.png';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function handleSave() {
+      exportPng((dataUrl) => {
+        const now = Date.now();
+        if (window.Android && typeof window.Android.showInterstitial === 'function' && (now - lastAdTime > 60000)) {
+          lastAdTime = now;
+          window.Android.showInterstitial();
+          setTimeout(() => downloadDataUrl(dataUrl), 600);
+        } else {
+          downloadDataUrl(dataUrl);
+        }
+      });
+    }
+
+    window.onload = generateCode;
+  </script>
+</body>
+  </html>
+  
