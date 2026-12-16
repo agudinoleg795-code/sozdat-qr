@@ -23,19 +23,20 @@ jobs:
           distribution: 'temurin'
           java-version: 17
 
+      - name: Install Capacitor and Libraries
+        run: |
+          npm install
+          npm install qrcodejs jsbarcode
+          npx cap add android
+
       - name: Prepare web assets
         run: |
           mkdir -p www
           cp index.html www/
           cp bg.png www/
           cp icon.png www/
-          curl -sL https://cloudflare.com -o www/qrcode.min.js
-          curl -sL https://jsdelivr.net -o www/jsbarcode.min.js
-
-      - name: Install Capacitor and add Android
-        run: |
-          npm install
-          npx cap add android
+          cp node_modules/qrcodejs/qrcode.min.js www/qrcode.min.js
+          cp node_modules/jsbarcode/dist/JsBarcode.all.min.js www/jsbarcode.min.js
 
       - name: Configure Yandex Ads SDK and MainActivity
         run: |
